@@ -2,7 +2,7 @@
 
 为 [EdgeEver](https://github.com/tianma-if/edgeever) 笔记提供 `[[双链]]` 能力：插入链接、查看反向链接、解析出链、在笔记之间快速跳转。
 
-当前版本：**v1.1.0**（插件 API v2）
+当前版本：**v1.1.1**（插件 API v2）
 
 ## 功能
 
@@ -30,11 +30,11 @@
 4. 启用插件。已安装扩展会随当前工作区在 Web 与桌面端之间同步。
 5. 随便打开一篇笔记，执行命令「插入双链」或「查看当前笔记的双链」，确认插件生效。
 
-> 安装要求：仓库为公开仓库，且存在与 `manifest.json` 版本一致的 Release（本例为 `v1.1.0`）。若安装失败，请先确认网络可访问 GitHub，并检查 Release 页面是否包含 `manifest.json`、`main.js`、`styles.css` 三个资产。
+> 安装要求：仓库为公开仓库，且存在与 `manifest.json` 版本一致的 Release（本例为 `v1.1.1`）。若安装失败，请先确认网络可访问 GitHub，并检查 Release 页面是否包含 `manifest.json`、`main.js`、`styles.css` 三个资产。
 
 ### 方式二：通过 Manifest 地址安装（本地调试 / 自托管）
 
-1. 从 [Releases](https://github.com/szboboxing/edgeever-plugin-backlinks/releases/tag/v1.1.0) 下载 `manifest.json`、`main.js`、`styles.css` 到同一目录。
+1. 从 [Releases](https://github.com/szboboxing/edgeever-plugin-backlinks/releases/tag/v1.1.1) 下载 `manifest.json`、`main.js`、`styles.css` 到同一目录。
 2. 在该目录启动一个静态文件服务，例如：
 
    ```bash
@@ -94,7 +94,7 @@ styles.css      可选样式表（所有样式限定在 .ever-bl 作用域）
 
 ## 发布
 
-版本号遵循 SemVer，Release Tag 与 `manifest.json` 中的 `version` 保持一致（例如 `v1.1.0`）。Release 资产包含：
+版本号遵循 SemVer，Release Tag 与 `manifest.json` 中的 `version` 保持一致（例如 `v1.1.1`）。Release 资产包含：
 
 - `manifest.json`
 - `main.js`

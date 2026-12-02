@@ -2,7 +2,7 @@
   "type": "plugin",
   "id": "com.szboboxing.edgeever-backlinks",
   "name": "Backlinks 双链",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "apiVersion": "2",
   "settingsUi": "host",
   "description": "为 EdgeEver 笔记提供 [[双链]] 语法、反向链接面板、快速插入与链接跳转。",
@@ -31,7 +31,7 @@
   "settings": {
     "fields": [
       {
-        "key": "autoIndex",
+        "key": "auto-index",
         "type": "boolean",
         "label": "自动维护双链索引",
         "description": "启动时加载索引，并在笔记同步或变更后自动重建。关闭后需手动执行「重建双链索引」命令。",
@@ -48,7 +48,7 @@
         }
       },
       {
-        "key": "includeSpecialNotes",
+        "key": "include-special-notes",
         "type": "boolean",
         "label": "索引特殊笔记",
         "description": "同时扫描图表、表格、海报等信息图类笔记的 Markdown 载荷。默认只索引普通文本笔记。",
