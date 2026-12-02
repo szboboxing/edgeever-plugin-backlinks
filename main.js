@@ -180,9 +180,9 @@ export default {
 
     async function readSettings() {
       try {
-        const auto = await context.settings.get("autoIndex");
+        const auto = await context.settings.get("auto-index");
         autoIndex = auto === null || auto === undefined ? true : Boolean(auto);
-        const special = await context.settings.get("includeSpecialNotes");
+        const special = await context.settings.get("include-special-notes");
         includeSpecial = special === null || special === undefined ? false : Boolean(special);
       } catch (error) {
         warn("读取设置失败", error);
@@ -682,10 +682,10 @@ export default {
       context.events.on("settings.changed", ({ key }) => {
         void (async () => {
           await readSettings();
-          if (key === "includeSpecialNotes") {
+          if (key === "include-special-notes") {
             indexDirty = true;
             if (autoIndex) scheduleRebuild(300);
-          } else if (key === "autoIndex" && autoIndex) {
+          } else if (key === "auto-index" && autoIndex) {
             scheduleRebuild(300);
           }
         })();
