@@ -15,16 +15,44 @@
 
 ## 安装
 
-1. 打开 EdgeEver 的「插件市场」。
-2. 在 GitHub 仓库地址输入框中填写：
+插件支持 Web 与桌面端；Android / iOS 原生端暂不运行插件。任选以下一种方式安装。
+
+### 方式一：通过 GitHub 仓库安装（推荐）
+
+1. 打开 EdgeEver（Web 或桌面端），进入「插件市场」。
+2. 在扩展 / GitHub 仓库地址输入框中填写：
 
    ```text
    https://github.com/szboboxing/edgeever-plugin-backlinks
    ```
 
-3. 安装并启用插件。插件随当前工作区在 Web 与桌面端同步运行。
+3. 确认安装。安装界面会披露插件权限：读取笔记、读写当前编辑器、注册命令 / 通知 / 面板、本地存储。
+4. 启用插件。已安装扩展会随当前工作区在 Web 与桌面端之间同步。
+5. 随便打开一篇笔记，执行命令「插入双链」或「查看当前笔记的双链」，确认插件生效。
 
-也可以从 [Releases](https://github.com/szboboxing/edgeever-plugin-backlinks/releases) 下载 `manifest.json`、`main.js`、`styles.css` 后通过 Manifest 地址安装。
+> 安装要求：仓库为公开仓库，且存在与 `manifest.json` 版本一致的 Release（本例为 `v1.1.0`）。若安装失败，请先确认网络可访问 GitHub，并检查 Release 页面是否包含 `manifest.json`、`main.js`、`styles.css` 三个资产。
+
+### 方式二：通过 Manifest 地址安装（本地调试 / 自托管）
+
+1. 从 [Releases](https://github.com/szboboxing/edgeever-plugin-backlinks/releases/tag/v1.1.0) 下载 `manifest.json`、`main.js`、`styles.css` 到同一目录。
+2. 在该目录启动一个静态文件服务，例如：
+
+   ```bash
+   python -m http.server 8080
+   ```
+
+3. 在 EdgeEver「插件市场」的地址输入框中填写 Manifest 地址：
+
+   ```text
+   http://localhost:8080/manifest.json
+   ```
+
+4. 安装并启用插件。请保持静态服务运行，否则插件更新或重载时会读取失败。
+
+### 升级
+
+插件市场检测到仓库中有更高版本 Release 时会提示更新。升级前建议执行一次「重建双链索引」，以便按新版本规则重新扫描笔记。
+
 
 ## 使用
 
