@@ -408,20 +408,50 @@ export default {
         to = selection.to;
         alias = selection.empty ? "" : safeAlias(selection.text);
       }
-      if (typeof from !== "number" || typeof to !== "number") {
-        notice("请先在笔记中放置光标，再插入双链。");
-        return false;
-      }
       const linkText = buildNativeNoteLink(clean, noteId, alias);
+
+      // 检查编辑器范围是否合法
+      let contentLen = Infinity;
+      let currentNoteId = null;
       try {
-        await context.editor.editMarkdown([{ from, to, insert: linkText }]);
-      } catch (error) {
-        warn("插入双链失败", error);
-        notice("插入双链失败，请回到编辑器后重试。");
-        return false;
+        if (selection && selection.noteId) {
+          currentNoteId = selection.noteId;
+          const note = await context.notes.get(selection.noteId);
+          contentLen = asText(note.contentMarkdown).length;
+        } else if (anchor && anchor.noteId) {
+          currentNoteId = anchor.noteId;
+          const note = await context.notes.get(anchor.noteId);
+          contentLen = asText(note.contentMarkdown).length;
+        }
+      } catch (_error) {
+        // 忽略
       }
-      notice(`已插入双链：${linkText}`);
-      return true;
+
+      const rangeValid = typeof from === "number" && typeof to === "number" &&
+        from >= 0 && to >= from && from <= contentLen && to <= contentLen;
+
+      if (rangeValid) {
+        try {
+          await context.editor.editMarkdown([{ from, to, insert: linkText }]);
+          notice(`已插入双链：${linkText}`);
+          return true;
+        } catch (error) {
+          warn("编辑器范围写入失败，尝试追加到笔记末尾", error);
+        }
+      }
+
+      // Fallback：追加到笔记末尾
+      const sourceId = currentNoteId || (selection && selection.noteId) || (anchor && anchor.noteId);
+      if (sourceId) {
+        const ok = await appendLinkToNote(sourceId, noteId, clean);
+        if (ok) {
+          notice(`编辑器范围无效，已把 ${linkText} 追加到笔记末尾。`);
+          return true;
+        }
+      } else {
+        notice("无法确定目标笔记，请先打开一篇笔记再插入双链。");
+      }
+      return false;
     }
 
     /** 无编辑器时：向指定笔记末尾追加一条 EdgeEver 原生 Markdown 笔记引用链接。 */
