@@ -50,24 +50,66 @@ function maskCode(source) {
     .replace(/`[^`\n]*`/g, (segment) => " ".repeat(segment.length));
 }
 
-/** 提取 Markdown 中的双链目标（按目标标题去重）。 */
+const NATIVE_LINK_CLASS = "edgeever-note-link";
+const MEMO_HREF_PATTERN = /#memo=(memo_[A-Za-z0-9_-]+)/;
+
+function decodeEntities(text) {
+  return asText(text)
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'");
+}
+
+function plainText(html) {
+  return decodeEntities(asText(html).replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
+}
+
+/** 提取双链目标：兼容 `[[标题]]` 与 EdgeEver 原生「引用笔记」链接。 */
 function extractLinks(markdown) {
   const source = asText(markdown);
-  if (!source.includes("[[")) return [];
   const masked = maskCode(source);
   const links = [];
-  const seen = new Set();
-  const pattern = /\[\[([^\[\]\n]{1,300})\]\]/g;
-  let match = pattern.exec(masked);
+  const seenTitles = new Set();
+  const seenIds = new Set();
+
+  const wiki = /\[\[([^\[\]\n]{1,300})\]\]/g;
+  let match = wiki.exec(masked);
   while (match) {
     const inner = source.slice(match.index + 2, match.index + 2 + match[1].length);
     const { target } = parseLink(inner);
     const key = normalizeTitle(target);
-    if (key && !seen.has(key)) {
-      seen.add(key);
+    if (key && !seenTitles.has(key)) {
+      seenTitles.add(key);
       links.push({ target, base: target });
     }
-    match = pattern.exec(masked);
+    match = wiki.exec(masked);
+  }
+
+  const anchor = /<a\b([^>]*)>([\s\S]*?)<\/a>/gi;
+  match = anchor.exec(masked);
+  while (match) {
+    const attrs = match[1];
+    if (attrs.includes(NATIVE_LINK_CLASS)) {
+      const hrefMatch = attrs.match(/href\s*=\s*("([^"]*)"|'([^']*)')/i);
+      const href = hrefMatch ? hrefMatch[2] || hrefMatch[3] || "" : "";
+      const memo = href.match(MEMO_HREF_PATTERN);
+      const label = plainText(match[2]);
+      if (memo && memo[1]) {
+        if (!seenIds.has(memo[1])) {
+          seenIds.add(memo[1]);
+          links.push({ target: label || memo[1], base: label || memo[1], targetId: memo[1] });
+        }
+      } else if (label) {
+        const key = normalizeTitle(label);
+        if (key && !seenTitles.has(key)) {
+          seenTitles.add(key);
+          links.push({ target: label, base: label });
+        }
+      }
+    }
+    match = anchor.exec(masked);
   }
   return links;
 }
@@ -138,7 +180,9 @@ function collectBacklinks(index, noteId) {
   const sources = [];
   for (const [sourceId, sourceEntry] of Object.entries(index.notes)) {
     if (sourceId === noteId) continue;
-    const linked = (sourceEntry.targets || []).some((link) => normalizeTitle(link.base) === key);
+    const linked = (sourceEntry.targets || []).some(
+      (link) => (link.targetId && link.targetId === noteId) || (key && normalizeTitle(link.base) === key),
+    );
     if (linked) sources.push({ id: sourceId, updatedAt: asText(sourceEntry.updatedAt) });
   }
   sources.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
@@ -324,6 +368,35 @@ export default {
       return true;
     }
 
+    /** 无编辑器时：向指定笔记末尾追加一条双链。 */
+    async function appendLinkToNote(sourceId, targetTitle) {
+      const clean = safeTitle(targetTitle);
+      if (!clean) {
+        notice("目标笔记没有可用作双链的标题。");
+        return false;
+      }
+      try {
+        const note = await context.notes.get(sourceId);
+        if (note.kind && note.kind !== "text") {
+          notice("只能向普通文本笔记追加双链。");
+          return false;
+        }
+        const content = asText(note.contentMarkdown);
+        const prefix = content.length === 0 ? "" : content.endsWith("\n") ? "\n" : "\n\n";
+        await context.notes.editMarkdown(sourceId, {
+          expectedRevision: note.revision,
+          expectedContentHash: note.contentHash,
+          edits: [{ from: content.length, to: content.length, insert: `${prefix}[[${clean}]]\n` }],
+        });
+        notice(`已把 [[${clean}]] 追加到「${asText(note.title) || "无标题笔记"}」`);
+        return true;
+      } catch (error) {
+        warn("追加双链失败", error);
+        notice("写入失败，请稍后重试。");
+        return false;
+      }
+    }
+
     function mountInsertPanel(container, state, requestClose, shell) {
       const anchor = state && typeof state.anchor === "object" && state.anchor ? state.anchor : null;
       const root = element("div", "ever-bl");
@@ -336,18 +409,40 @@ export default {
       root.append(search, status, list);
       container.append(root);
 
-      try {
-        shell.set({ header: { title: "插入双链", description: "选择一篇笔记，把 [[标题]] 插入到当前光标。" } });
-      } catch (_error) {
-        // 宿主没有 chrome 适配器时忽略
-      }
-
+      let target = null;
+      let step = anchor ? "insert" : "target";
       let requestId = 0;
       let timer = null;
 
-      async function choose(title) {
-        const inserted = await insertLink(title, anchor);
-        if (inserted) await requestClose();
+      function applyShell() {
+        const description = anchor
+          ? "选择一篇笔记，把 [[标题]] 插入到当前光标。"
+          : step === "target"
+            ? "第一步：选择要链接的目标笔记。"
+            : `第二步：选择要写入 [[${asText(target && target.title)}]] 的笔记。`;
+        try {
+          shell.set({ header: { title: "插入双链", description } });
+        } catch (_error) {
+          // 宿主没有 chrome 适配器时忽略
+        }
+      }
+
+      async function choose(note) {
+        if (anchor) {
+          const inserted = await insertLink(note.title, anchor);
+          if (inserted) await requestClose();
+          return;
+        }
+        if (step === "target") {
+          target = note;
+          step = "source";
+          applyShell();
+          search.value = "";
+          await render("");
+          return;
+        }
+        const appended = await appendLinkToNote(note.id, target ? target.title : "");
+        if (appended) await requestClose();
       }
 
       async function render(keyword) {
@@ -356,16 +451,21 @@ export default {
         try {
           const result = await context.notes.query({ text: keyword || undefined, limit: 50, sort: "updated-desc" });
           if (current !== requestId) return;
-          const notes = (result.notes || []).filter((note) => safeTitle(note.title));
+          const notes = (result.notes || []).filter((note) => {
+            if (!safeTitle(note.title)) return false;
+            if (step === "source") return (!note.kind || note.kind === "text") && (!target || note.id !== target.id);
+            return true;
+          });
           list.replaceChildren();
-          status.textContent = notes.length ? "" : "没有找到可插入的笔记。";
+          status.textContent = notes.length ? "" : "没有找到可用笔记。";
           for (const note of notes) {
             const button = element("button", "ever-bl-item");
             button.type = "button";
             button.append(element("span", "ever-bl-item-title", asText(note.title)));
-            if (note.excerpt) button.append(element("span", "ever-bl-item-meta", asText(note.excerpt)));
+            const meta = note.kind && note.kind !== "text" ? "特殊笔记" : asText(note.excerpt);
+            if (meta) button.append(element("span", "ever-bl-item-meta", meta));
             button.addEventListener("click", () => {
-              void choose(note.title);
+              void choose(note);
             });
             list.append(button);
           }
@@ -384,6 +484,7 @@ export default {
         }, 200);
       });
 
+      applyShell();
       void render("");
       return () => {
         if (timer) clearTimeout(timer);
@@ -393,12 +494,14 @@ export default {
 
     function mountViewPanel(container, state, requestClose, shell) {
       const root = element("div", "ever-bl");
-      const body = element("div", "ever-bl-body", "正在读取双链索引…");
+      const body = element("div", "ever-bl-body");
       root.append(body);
       container.append(root);
 
       let noteId = state && typeof state.noteId === "string" ? state.noteId : "";
-      let noteTitle = "无标题笔记";
+      let noteTitle = "";
+      let requestId = 0;
+      let timer = null;
 
       async function openNote(id) {
         try {
@@ -436,7 +539,97 @@ export default {
         return section;
       }
 
+      function applyShell() {
+        const actions = noteId
+          ? [{ id: "switch-note", label: "切换笔记" }, { id: "refresh", label: "重建索引" }]
+          : [{ id: "refresh", label: "重建索引" }];
+        const description = noteId ? noteTitle || "无标题笔记" : "选择一篇笔记，查看反向链接与出链";
+        try {
+          shell.set({ header: { title: "双链", description, actions }, onAction: handleAction });
+        } catch (_error) {
+          // 宿主没有 chrome 适配器时忽略
+        }
+      }
+
+      function handleAction(actionId) {
+        if (actionId === "switch-note") {
+          void showPicker();
+          return;
+        }
+        if (actionId !== "refresh") return;
+        void (async () => {
+          try {
+            await ensureIndex(true);
+            if (noteId) await render();
+            else await showPicker();
+            notice("双链索引已更新。");
+          } catch (error) {
+            warn("重建双链索引失败", error);
+          }
+        })();
+      }
+
+      async function showPicker() {
+        noteId = "";
+        noteTitle = "";
+        if (timer) {
+          clearTimeout(timer);
+          timer = null;
+        }
+        applyShell();
+        body.replaceChildren();
+        const search = document.createElement("input");
+        search.type = "search";
+        search.className = "ever-bl-search";
+        search.placeholder = "搜索笔记标题…";
+        const status = element("p", "ever-bl-empty", "正在读取笔记…");
+        const list = element("div", "ever-bl-list");
+        body.append(search, status, list);
+
+        async function load(keyword) {
+          const current = ++requestId;
+          status.textContent = "正在搜索…";
+          try {
+            const result = await context.notes.query({ text: keyword || undefined, limit: 50, sort: "updated-desc" });
+            if (current !== requestId) return;
+            const notes = (result.notes || []).filter((note) => note.id);
+            list.replaceChildren();
+            status.textContent = notes.length ? "" : "没有找到笔记。";
+            for (const note of notes) {
+              const button = element("button", "ever-bl-item");
+              button.type = "button";
+              button.append(element("span", "ever-bl-item-title", asText(note.title) || "无标题笔记"));
+              if (note.excerpt) button.append(element("span", "ever-bl-item-meta", asText(note.excerpt)));
+              button.addEventListener("click", () => {
+                noteId = note.id;
+                noteTitle = asText(note.title) || "无标题笔记";
+                applyShell();
+                void render();
+              });
+              list.append(button);
+            }
+          } catch (error) {
+            if (current !== requestId) return;
+            warn("搜索笔记失败", error);
+            status.textContent = "读取笔记失败，请重试。";
+          }
+        }
+
+        search.addEventListener("input", () => {
+          if (timer) clearTimeout(timer);
+          timer = setTimeout(() => {
+            timer = null;
+            void load(search.value.trim());
+          }, 200);
+        });
+        void load("");
+      }
+
       async function render() {
+        if (!noteId) {
+          await showPicker();
+          return;
+        }
         body.replaceChildren(element("p", "ever-bl-empty", "正在读取双链索引…"));
         let data = null;
         try {
@@ -467,13 +660,13 @@ export default {
         });
 
         const outgoingItems = outgoing.map((link) => {
-          const targetId = resolveNoteId(link.base, lookup);
+          const targetId = link.targetId || resolveNoteId(link.base, lookup);
           const targetEntry = targetId ? data.notes[targetId] : null;
-          if (targetId && targetEntry) {
+          if (targetId) {
             return {
               noteId: targetId,
-              title: asText(targetEntry.title) || link.target,
-              meta: "已链接",
+              title: targetEntry ? asText(targetEntry.title) || link.target : link.target,
+              meta: targetEntry ? "已链接" : "已链接（未在索引中）",
             };
           }
           return {
@@ -490,39 +683,17 @@ export default {
         );
       }
 
-      function applyShell() {
-        try {
-          shell.set({
-            header: { title: "双链", description: noteTitle, actions: [{ id: "refresh", label: "重建索引" }] },
-            onAction(actionId) {
-              if (actionId !== "refresh") return;
-              void (async () => {
-                try {
-                  await ensureIndex(true);
-                  await render();
-                  notice("双链索引已更新。");
-                } catch (error) {
-                  warn("重建双链索引失败", error);
-                }
-              })();
-            },
-          });
-        } catch (_error) {
-          // 宿主没有 chrome 适配器时忽略
-        }
-      }
-
       void (async () => {
         if (!noteId) {
           try {
             const selection = await context.editor.getSelection();
-            noteId = selection ? selection.noteId : "";
+            if (selection) noteId = selection.noteId;
           } catch (_error) {
             noteId = "";
           }
         }
         if (!noteId) {
-          body.replaceChildren(element("p", "ever-bl-empty", "请先打开一篇笔记，再查看双链。"));
+          await showPicker();
           return;
         }
         try {
@@ -536,6 +707,7 @@ export default {
       })();
 
       return () => {
+        if (timer) clearTimeout(timer);
         root.remove();
       };
     }
@@ -567,17 +739,15 @@ export default {
           } catch (_error) {
             selection = null;
           }
-          if (!selection) {
-            notice("请先打开一篇笔记，再插入双链。");
-            return;
-          }
-          const anchor = {
-            noteId: selection.noteId,
-            from: selection.from,
-            to: selection.to,
-            empty: selection.empty,
-            selectedText: selection.text,
-          };
+          const anchor = selection
+            ? {
+                noteId: selection.noteId,
+                from: selection.from,
+                to: selection.to,
+                empty: selection.empty,
+                selectedText: selection.text,
+              }
+            : null;
           await context.ui.panels.open(PANEL_ID, { state: { mode: "insert", anchor } });
         },
       }),
@@ -594,11 +764,9 @@ export default {
           } catch (_error) {
             selection = null;
           }
-          if (!selection) {
-            notice("请先打开一篇笔记，再查看双链。");
-            return;
-          }
-          await context.ui.panels.open(PANEL_ID, { state: { mode: "view", noteId: selection.noteId } });
+          await context.ui.panels.open(PANEL_ID, {
+            state: { mode: "view", noteId: selection ? selection.noteId : "" },
+          });
         },
       }),
     );
