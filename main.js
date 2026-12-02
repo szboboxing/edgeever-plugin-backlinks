@@ -17,13 +17,17 @@ const asText = (value) => (typeof value === "string" ? value : "");
 
 const normalizeTitle = (value) => asText(value).replace(/\s+/g, " ").trim().toLowerCase();
 
-/** 生成可安全写入 `[[...]]` 的标题。 */
-const safeTitle = (value) =>
-  asText(value)
+/** 生成可安全写入 `[[...]]` 的标题，截断到 80 字符避免过长。 */
+const safeTitle = (value) => {
+  const cleaned = asText(value)
     .replace(/[\[\]]/g, "")
     .replace(/\|/g, "｜")
     .replace(/\s+/g, " ")
     .trim();
+  // 截断到第一个换行/句号/感叹号前，或最多 80 字符
+  const firstSentence = cleaned.split(/[\n。！!?]|[[\]｜]/)[0].trim();
+  return firstSentence.length > 0 ? firstSentence.slice(0, 80) : cleaned.slice(0, 80);
+};
 
 const safeAlias = (value) =>
   asText(value)
@@ -382,7 +386,7 @@ export default {
     /** 构造 EdgeEver 原生 Markdown 笔记引用链接：[title](#memo=memo_<noteId>) */
     function buildNativeNoteLink(title, noteId, alias) {
       const clean = safeTitle(title);
-      const href = noteId ? `#memo=memo_${noteId}` : "";
+      const href = noteId ? (noteId.startsWith("memo_") ? `#memo=${noteId}` : `#memo=memo_${noteId}`) : "";
       const display = alias || clean;
       if (!href) return `[[${clean}]]`;
       return `[${display}](${href})`;
