@@ -1,8 +1,8 @@
 {
+  "name": "edgeever-plugin-backlinks",
+  "version": "1.1.1",
   "type": "plugin",
   "id": "com.szboboxing.edgeever-backlinks",
-  "name": "Backlinks 双链",
-  "version": "1.1.0",
   "apiVersion": "2",
   "settingsUi": "host",
   "description": "为 EdgeEver 笔记提供 [[双链]] 语法、反向链接面板、快速插入与链接跳转。",
@@ -18,7 +18,7 @@
   },
   "author": "szboboxing",
   "entry": "./main.js",
-  "platforms": ["web", "desktop"],
+  "platforms": [ "web", "desktop" ],
   "permissions": [
     "notes:read",
     "editor:read",
@@ -31,38 +31,16 @@
   "settings": {
     "fields": [
       {
-        "key": "autoIndex",
+        "key": "auto-index",
         "type": "boolean",
         "label": "自动维护双链索引",
-        "description": "启动时加载索引，并在笔记同步或变更后自动重建。关闭后需手动执行「重建双链索引」命令。",
-        "default": true,
-        "locales": {
-          "zh-CN": {
-            "label": "自动维护双链索引",
-            "description": "启动时加载索引，并在笔记同步或变更后自动重建。关闭后需手动执行「重建双链索引」命令。"
-          },
-          "en-US": {
-            "label": "Maintain backlink index automatically",
-            "description": "Load the index on startup and rebuild it after note changes or syncs. When disabled, run the rebuild command manually."
-          }
-        }
+        "default": true
       },
       {
-        "key": "includeSpecialNotes",
+        "key": "include-special-notes",
         "type": "boolean",
-        "label": "索引特殊笔记",
-        "description": "同时扫描图表、表格、海报等信息图类笔记的 Markdown 载荷。默认只索引普通文本笔记。",
-        "default": false,
-        "locales": {
-          "zh-CN": {
-            "label": "索引特殊笔记",
-            "description": "同时扫描图表、表格、海报等信息图类笔记的 Markdown 载荷。默认只索引普通文本笔记。"
-          },
-          "en-US": {
-            "label": "Index structured notes",
-            "description": "Also scan Markdown payloads of diagrams, tables, posters, and other structured notes. Only plain text notes are indexed by default."
-          }
-        }
+        "label": "包含特殊笔记",
+        "default": false
       }
     ]
   }
