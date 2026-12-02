@@ -2,14 +2,14 @@
   "type": "plugin",
   "id": "com.szboboxing.edgeever-backlinks",
   "name": "Backlinks 双链",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "apiVersion": "2",
   "settingsUi": "host",
   "description": "为 EdgeEver 笔记提供 [[双链]] 语法、反向链接面板、快速插入与链接跳转。",
   "locales": {
     "zh-CN": {
       "name": "Backlinks 双链",
-      "description": "为 EdgeEver 笔记提供 [[双链]] 语法、反向链接面板、快速插入与链接跳转。"
+      "description": "为 EdgeEver 笔记提供 [[双链]] 语法、反向链接面板、快速插入与链接跳转（写入 EdgeEver 原生引用格式）。"
     },
     "en-US": {
       "name": "Backlinks",

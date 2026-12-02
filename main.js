@@ -66,7 +66,7 @@ function plainText(html) {
   return decodeEntities(asText(html).replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
 }
 
-/** 提取双链目标：兼容 `[[标题]]` 与 EdgeEver 原生「引用笔记」链接。 */
+/** 提取双链目标：兼容 `[[标题]]` 与 EdgeEver 原生「引用笔记」链接（HTML <a> 与 Markdown 链接）。 */
 function extractLinks(markdown) {
   const source = asText(markdown);
   const masked = maskCode(source);
@@ -87,26 +87,46 @@ function extractLinks(markdown) {
     match = wiki.exec(masked);
   }
 
+  // Markdown 原生链接 [显示文本](#memo=memo_xxx)
+  const mdLink = /\[([^\]]{1,500})\]\(([^)]*)\)/g;
+  match = mdLink.exec(masked);
+  while (match) {
+    const label = asText(match[1]).trim();
+    const href = asText(match[2]).trim();
+    const memo = href.match(MEMO_HREF_PATTERN);
+    if (memo && memo[1]) {
+      if (!seenIds.has(memo[1])) {
+        seenIds.add(memo[1]);
+        links.push({ target: label || memo[1], base: label || memo[1], targetId: memo[1] });
+      }
+    } else if (label) {
+      const key = normalizeTitle(label);
+      if (key && !seenTitles.has(key)) {
+        seenTitles.add(key);
+        links.push({ target: label, base: label });
+      }
+    }
+    match = mdLink.exec(masked);
+  }
+
   const anchor = /<a\b([^>]*)>([\s\S]*?)<\/a>/gi;
   match = anchor.exec(masked);
   while (match) {
     const attrs = match[1];
-    if (attrs.includes(NATIVE_LINK_CLASS)) {
-      const hrefMatch = attrs.match(/href\s*=\s*("([^"]*)"|'([^']*)')/i);
-      const href = hrefMatch ? hrefMatch[2] || hrefMatch[3] || "" : "";
-      const memo = href.match(MEMO_HREF_PATTERN);
-      const label = plainText(match[2]);
-      if (memo && memo[1]) {
-        if (!seenIds.has(memo[1])) {
-          seenIds.add(memo[1]);
-          links.push({ target: label || memo[1], base: label || memo[1], targetId: memo[1] });
-        }
-      } else if (label) {
-        const key = normalizeTitle(label);
-        if (key && !seenTitles.has(key)) {
-          seenTitles.add(key);
-          links.push({ target: label, base: label });
-        }
+    const hrefMatch = attrs.match(/href\s*=\s*("([^"]*)"|'([^']*)')/i);
+    const href = hrefMatch ? hrefMatch[2] || hrefMatch[3] || "" : "";
+    const memo = href.match(MEMO_HREF_PATTERN);
+    const label = plainText(match[2]);
+    if (memo && memo[1]) {
+      if (!seenIds.has(memo[1])) {
+        seenIds.add(memo[1]);
+        links.push({ target: label || memo[1], base: label || memo[1], targetId: memo[1] });
+      }
+    } else if (label) {
+      const key = normalizeTitle(label);
+      if (key && !seenTitles.has(key)) {
+        seenTitles.add(key);
+        links.push({ target: label, base: label });
       }
     }
     match = anchor.exec(masked);
@@ -114,28 +134,55 @@ function extractLinks(markdown) {
   return links;
 }
 
-/** 光标/选区附近的双链目标。 */
+/** 光标/选区附近的双链目标。返回 { target, alias?, targetId? } 或 null。 */
 function findLinkAt(markdown, from, to, selectedText) {
   const source = asText(markdown);
   const start = typeof from === "number" ? from : 0;
   const end = typeof to === "number" && to > start ? to : start;
-  if (source.includes("[[")) {
-    const masked = maskCode(source);
-    const pattern = /\[\[([^\[\]\n]{1,300})\]\]/g;
-    let match = pattern.exec(masked);
-    while (match) {
-      const linkStart = match.index;
-      const linkEnd = match.index + match[0].length;
-      const cursorInside = start >= linkStart && start <= linkEnd;
-      const selectionTouches = end > linkStart && start <= linkEnd;
-      if (cursorInside || selectionTouches) {
-        return parseLink(source.slice(linkStart + 2, linkEnd - 2));
-      }
-      match = pattern.exec(masked);
+  const masked = maskCode(source);
+
+  // 1. Wiki-link [[title|alias]]
+  const wikiPattern = /\[\[([^\[\]\n]{1,300})\]\]/g;
+  let match = wikiPattern.exec(masked);
+  while (match) {
+    const linkStart = match.index;
+    const linkEnd = match.index + match[0].length;
+    const cursorInside = start >= linkStart && start <= linkEnd;
+    const selectionTouches = end > linkStart && start <= linkEnd;
+    if (cursorInside || selectionTouches) {
+      return parseLink(source.slice(linkStart + 2, linkEnd - 2));
     }
-    const exact = source.slice(start, end).trim().match(/^\[\[([^\[\]\n]{1,300})\]\]$/);
-    if (exact) return parseLink(exact[1]);
+    match = wikiPattern.exec(masked);
   }
+
+  // 2. Markdown 原生链接 [display](#memo=memo_xxx)
+  const mdPattern = /\[([^\]]{1,500})\]\(([^)]*)\)/g;
+  match = mdPattern.exec(masked);
+  while (match) {
+    const linkStart = match.index;
+    const linkEnd = match.index + match[0].length;
+    const cursorInside = start >= linkStart && start <= linkEnd;
+    const selectionTouches = end > linkStart && start <= linkEnd;
+    if (cursorInside || selectionTouches) {
+      const label = asText(match[1]).trim();
+      const href = asText(match[2]).trim();
+      const memo = href.match(MEMO_HREF_PATTERN);
+      return { target: label, targetId: memo ? memo[1] : null };
+    }
+    match = mdPattern.exec(masked);
+  }
+
+  // 3. 选中的纯文本刚好是 [[xxx]] 或纯标题
+  const exactWiki = source.slice(start, end).trim().match(/^\[\[([^\[\]\n]{1,300})\]\]$/);
+  if (exactWiki) return parseLink(exactWiki[1]);
+  const exactMd = source.slice(start, end).trim().match(/^\[([^\]]{1,500})\]\(([^)]*)\)$/);
+  if (exactMd) {
+    const label = asText(exactMd[1]).trim();
+    const href = asText(exactMd[2]).trim();
+    const memo = href.match(MEMO_HREF_PATTERN);
+    return { target: label, targetId: memo ? memo[1] : null };
+  }
+
   const selected = asText(selectedText).trim();
   if (selected && !/[\r\n]/.test(selected)) {
     return parseLink(selected.replace(/^\[\[|\]\]$/g, ""));
@@ -332,7 +379,16 @@ export default {
       return key && lookup.has(key) ? lookup.get(key).id : null;
     }
 
-    async function insertLink(title, anchor) {
+    /** 构造 EdgeEver 原生 Markdown 笔记引用链接：[title](#memo=memo_<noteId>) */
+    function buildNativeNoteLink(title, noteId, alias) {
+      const clean = safeTitle(title);
+      const href = noteId ? `#memo=memo_${noteId}` : "";
+      const display = alias || clean;
+      if (!href) return `[[${clean}]]`;
+      return `[${display}](${href})`;
+    }
+
+    async function insertLink(title, noteId, anchor) {
       const clean = safeTitle(title);
       if (!clean) {
         notice("该笔记没有可作为双链的标题。");
@@ -356,7 +412,7 @@ export default {
         notice("请先在笔记中放置光标，再插入双链。");
         return false;
       }
-      const linkText = alias ? `[[${clean}|${alias}]]` : `[[${clean}]]`;
+      const linkText = buildNativeNoteLink(clean, noteId, alias);
       try {
         await context.editor.editMarkdown([{ from, to, insert: linkText }]);
       } catch (error) {
@@ -368,8 +424,8 @@ export default {
       return true;
     }
 
-    /** 无编辑器时：向指定笔记末尾追加一条双链。 */
-    async function appendLinkToNote(sourceId, targetTitle) {
+    /** 无编辑器时：向指定笔记末尾追加一条 EdgeEver 原生 Markdown 笔记引用链接。 */
+    async function appendLinkToNote(sourceId, targetId, targetTitle) {
       const clean = safeTitle(targetTitle);
       if (!clean) {
         notice("目标笔记没有可用作双链的标题。");
@@ -383,12 +439,13 @@ export default {
         }
         const content = asText(note.contentMarkdown);
         const prefix = content.length === 0 ? "" : content.endsWith("\n") ? "\n" : "\n\n";
+        const link = buildNativeNoteLink(clean, targetId);
         await context.notes.editMarkdown(sourceId, {
           expectedRevision: note.revision,
           expectedContentHash: note.contentHash,
-          edits: [{ from: content.length, to: content.length, insert: `${prefix}[[${clean}]]\n` }],
+          edits: [{ from: content.length, to: content.length, insert: `${prefix}${link}\n` }],
         });
-        notice(`已把 [[${clean}]] 追加到「${asText(note.title) || "无标题笔记"}」`);
+        notice(`已把 ${link} 追加到「${asText(note.title) || "无标题笔记"}」`);
         return true;
       } catch (error) {
         warn("追加双链失败", error);
@@ -429,7 +486,7 @@ export default {
 
       async function choose(note) {
         if (anchor) {
-          const inserted = await insertLink(note.title, anchor);
+          const inserted = await insertLink(note.title, note.id, anchor);
           if (inserted) await requestClose();
           return;
         }
@@ -441,7 +498,7 @@ export default {
           await render("");
           return;
         }
-        const appended = await appendLinkToNote(note.id, target ? target.title : "");
+        const appended = await appendLinkToNote(note.id, target ? target.id : "", target ? target.title : "");
         if (appended) await requestClose();
       }
 
@@ -788,18 +845,21 @@ export default {
           }
           const link = findLinkAt(selection.contentMarkdown, selection.from, selection.to, selection.text);
           if (!link || !link.target) {
-            notice("光标附近没有 [[双链]]，或选区不是笔记标题。");
+            notice("光标附近没有双链，或选区不是笔记标题。");
             return;
           }
-          let data = null;
-          try {
-            data = await ensureIndex();
-          } catch (error) {
-            warn("加载双链索引失败", error);
-            notice("双链索引读取失败，请稍后重试。");
-            return;
+          let targetId = link.targetId || null;
+          if (!targetId) {
+            let data = null;
+            try {
+              data = await ensureIndex();
+            } catch (error) {
+              warn("加载双链索引失败", error);
+              notice("双链索引读取失败，请稍后重试。");
+              return;
+            }
+            targetId = resolveNoteId(link.target, buildTitleLookup(data));
           }
-          const targetId = resolveNoteId(link.target, buildTitleLookup(data));
           if (!targetId) {
             notice(`未找到标题为「${link.target}」的笔记。`);
             return;
