@@ -1,0 +1,117 @@
+/* Backlinks 双链插件样式（全部限定在 .ever-bl 作用域内） */
+
+.ever-bl {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  padding: 2px 2px 20px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--color-text, inherit);
+  overflow: auto;
+}
+
+.ever-bl-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.ever-bl-search {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 12px;
+  border: 1px solid var(--color-border, #e1e5ec);
+  border-radius: 10px;
+  background: var(--color-surface, #fff);
+  color: inherit;
+  font: inherit;
+  outline: none;
+}
+
+.ever-bl-search:focus {
+  border-color: var(--color-accent, #16a06e);
+}
+
+.ever-bl-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ever-bl-badge {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--color-surfaceMuted, #f1f3f7);
+  color: var(--color-textMuted, #667085);
+  font-size: 12px;
+}
+
+.ever-bl-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ever-bl-heading {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-textMuted, #667085);
+}
+
+.ever-bl-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ever-bl-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border, #e1e5ec);
+  border-radius: 10px;
+  background: var(--color-surface, #fff);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.ever-bl-item:hover:not(:disabled) {
+  border-color: var(--color-accent, #16a06e);
+}
+
+.ever-bl-item:focus-visible {
+  outline: 2px solid var(--color-accent, #16a06e);
+  outline-offset: 1px;
+}
+
+.ever-bl-item:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.ever-bl-item-title {
+  font-weight: 500;
+  word-break: break-word;
+}
+
+.ever-bl-item-meta {
+  font-size: 12px;
+  color: var(--color-textMuted, #667085);
+  word-break: break-word;
+}
+
+.ever-bl-empty {
+  margin: 0;
+  padding: 8px 2px;
+  color: var(--color-textMuted, #667085);
+  font-size: 13px;
+}
