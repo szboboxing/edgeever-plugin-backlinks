@@ -383,13 +383,35 @@ export default {
       return key && lookup.has(key) ? lookup.get(key).id : null;
     }
 
-    /** 构造 EdgeEver 原生 Markdown 笔记引用链接：[title](#memo=memo_<noteId>) */
+    /** 把任意 memo 相关 ID 规范化为 `memo_<32hex>` 格式，去重、去前缀。 */
+    function normalizeMemoId(rawId) {
+      const id = asText(rawId).trim();
+      if (!id) return "";
+      // 去掉 #memo= 前缀
+      let clean = id.replace(/^#memo=/, "");
+      // 循环剥掉前面所有的 memo_ 前缀，直到剩下标准 32 位 hex UUID
+      let bare = clean;
+      while (bare.startsWith("memo_")) bare = bare.slice(5);
+      // 如果剩下的恰好是 32 位 hex，统一加上 memo_ 前缀
+      if (bare.length === 32 && /^[a-fA-F0-9]{32}$/.test(bare)) {
+        return `memo_${bare.toLowerCase()}`;
+      }
+      // 否则保持原来的（非标准）格式
+      return clean.startsWith("memo_") ? clean : `memo_${clean}`;
+    }
+
+    /** 构造 EdgeEver 原生笔记引用链接。
+     *  优先输出 HTML <a class="edgeever-note-link" href="#memo=memo_xxx">
+     *  （EdgeEver 富文本 ProseMirror 原生识别此格式），
+     *  若插件 API 环境不接受 HTML 则降级为 Markdown [text](#memo=memo_xxx)。 */
     function buildNativeNoteLink(title, noteId, alias) {
       const clean = safeTitle(title);
-      const href = noteId ? (noteId.startsWith("memo_") ? `#memo=${noteId}` : `#memo=memo_${noteId}`) : "";
+      const memoId = noteId ? normalizeMemoId(noteId) : "";
+      const href = memoId ? `#memo=${memoId}` : "";
       const display = alias || clean;
       if (!href) return `[[${clean}]]`;
-      return `[${display}](${href})`;
+      // HTML <a> 内嵌在 Markdown 里，EdgeEver 富文本会把 class="edgeever-note-link" 解析为 ProseMirror link mark
+      return `<a class="edgeever-note-link" href="${href}">${display}</a>`;
     }
 
     async function insertLink(title, noteId, anchor) {
