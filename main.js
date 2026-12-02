@@ -558,7 +558,7 @@ export default {
 
     disposers.push(
       context.commands.register({
-        id: "backlinks:insert",
+        id: "backlinks-insert",
         title: "插入双链",
         async run() {
           let selection = null;
@@ -585,7 +585,7 @@ export default {
 
     disposers.push(
       context.commands.register({
-        id: "backlinks:show",
+        id: "backlinks-show",
         title: "查看当前笔记的双链",
         async run() {
           let selection = null;
@@ -605,7 +605,7 @@ export default {
 
     disposers.push(
       context.commands.register({
-        id: "backlinks:open-at-cursor",
+        id: "backlinks-open-at-cursor",
         title: "打开光标处的双链",
         async run() {
           let selection = null;
@@ -643,7 +643,7 @@ export default {
 
     disposers.push(
       context.commands.register({
-        id: "backlinks:rebuild",
+        id: "backlinks-rebuild",
         title: "重建双链索引",
         async run() {
           try {
