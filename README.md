@@ -2,13 +2,15 @@
 
 为 [EdgeEver](https://github.com/tianma-if/edgeever) 笔记提供 `[[双链]]` 能力：插入链接、查看反向链接、解析出链、在笔记之间快速跳转。
 
-当前版本：**v1.1.1**（插件 API v2）
+当前版本：**v1.2.0**（插件 API v2）
 
 ## 功能
 
 - **双链语法**：支持 `[[笔记标题]]` 与 `[[笔记标题|显示文本]]`，`[[标题#小节]]` 按标题部分解析。
+- **兼容原生引用**：自动识别 EdgeEver 编辑器「引用笔记」插入的笔记链接，同样计入反向链接与出链。
 - **插入双链**：打开笔记选择面板，搜索并点击目标笔记，即可以 `[[标题]]` 形式插入到光标处；若编辑器中已选中文字，会自动生成 `[[标题|选中文字]]`。
 - **双链面板**：查看当前笔记的「反向链接」与「出链」，点击条目直接跳转到对应笔记；未匹配到同名笔记的出链会标记为“未找到同名笔记”。
+- **网页端可用**：网页端没有编辑器内命令入口时，可直接在插件市场卡片执行命令；面板会先让你选择一篇笔记，再展示其反向链接与出链。
 - **光标跳转**：命令「打开光标处的双链」可直接打开光标所在的 `[[双链]]`，也支持把选中的纯文本标题当作链接打开。
 - **自动索引**：按工作区隔离持久化双链索引；监听笔记新建、更新、删除与同步事件增量维护，也可手动重建。
 - **代码安全**：索引时会忽略行内代码与围栏代码块中的 `[[...]]`，避免把示例代码误识别为双链。
@@ -30,11 +32,11 @@
 4. 启用插件。已安装扩展会随当前工作区在 Web 与桌面端之间同步。
 5. 随便打开一篇笔记，执行命令「插入双链」或「查看当前笔记的双链」，确认插件生效。
 
-> 安装要求：仓库为公开仓库，且存在与 `manifest.json` 版本一致的 Release（本例为 `v1.1.1`）。若安装失败，请先确认网络可访问 GitHub，并检查 Release 页面是否包含 `manifest.json`、`main.js`、`styles.css` 三个资产。
+> 安装要求：仓库为公开仓库，且存在与 `manifest.json` 版本一致的 Release（本例为 `v1.2.0`）。若安装失败，请先确认网络可访问 GitHub，并检查 Release 页面是否包含 `manifest.json`、`main.js`、`styles.css` 三个资产。
 
 ### 方式二：通过 Manifest 地址安装（本地调试 / 自托管）
 
-1. 从 [Releases](https://github.com/szboboxing/edgeever-plugin-backlinks/releases/tag/v1.1.1) 下载 `manifest.json`、`main.js`、`styles.css` 到同一目录。
+1. 从 [Releases](https://github.com/szboboxing/edgeever-plugin-backlinks/releases/tag/v1.2.0) 下载 `manifest.json`、`main.js`、`styles.css` 到同一目录。
 2. 在该目录启动一个静态文件服务，例如：
 
    ```bash
@@ -94,7 +96,7 @@ styles.css      可选样式表（所有样式限定在 .ever-bl 作用域）
 
 ## 发布
 
-版本号遵循 SemVer，Release Tag 与 `manifest.json` 中的 `version` 保持一致（例如 `v1.1.1`）。Release 资产包含：
+版本号遵循 SemVer，Release Tag 与 `manifest.json` 中的 `version` 保持一致（例如 `v1.2.0`）。Release 资产包含：
 
 - `manifest.json`
 - `main.js`
